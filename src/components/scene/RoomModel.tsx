@@ -10,7 +10,6 @@ import { playSip } from '@/state/sfx'
 import { useRoom } from '@/state/roomStore'
 
 const SCREEN_HERO_URL = '/images/screens/monitor-hero.jpg'
-const SCREEN_PROJECTS_URL = '/images/screens/monitor-projects.jpg'
 
 /** Seat swivel like joanramosrefusta.com — wheels/base stay put. */
 const CHAIR_IDLE_SPEED = 0.2
@@ -108,10 +107,15 @@ type LavaBlobAnim = {
 
 type LavaAnimState = {
   glass: LavaGlassProfile
+  glassMeshes: THREE.Mesh[]
   blobs: LavaBlobAnim[]
   _world: THREE.Vector3
   _local: THREE.Vector3
 }
+
+const _lavaWax = new THREE.Color()
+const _lavaGlass = new THREE.Color()
+const _lavaWhite = new THREE.Color('#fff4ff')
 
 const LAVA_RADIUS_SAMPLES = 24
 /** Stay inside the cavity (profile is outer glass surface). */
@@ -198,8 +202,14 @@ function setupLavaBlobs(roomRoot: THREE.Object3D): LavaAnimState | null {
     if (!underLava && base !== 'pcylinder1' && !base.startsWith('pcube') && base !== 'sphere') {
       return
     }
-    if (base.startsWith('pcylinder')) glassMeshes.push(mesh)
-    else if (base === 'sphere' || base.startsWith('pcube')) blobMeshes.push(mesh)
+    if (
+      base.startsWith('pcylinder') ||
+      /glass|vidrio|liqu|wax|lava_fill/.test(base)
+    ) {
+      glassMeshes.push(mesh)
+    } else if (base === 'sphere' || base.startsWith('pcube')) {
+      blobMeshes.push(mesh)
+    }
   })
 
   if (blobMeshes.length === 0) return null
@@ -252,8 +262,12 @@ function setupLavaBlobs(roomRoot: THREE.Object3D): LavaAnimState | null {
     }
   })
 
+  for (const mesh of glassMeshes) prepareLavaTintable(mesh, 'glass')
+  for (const mesh of blobMeshes) prepareLavaTintable(mesh, 'blob')
+
   return {
     glass,
+    glassMeshes,
     blobs: animBlobs,
     _world: new THREE.Vector3(),
     _local: new THREE.Vector3(),
@@ -414,10 +428,116 @@ function isDoorObject(object: THREE.Object3D): boolean {
   let current: THREE.Object3D | null = object
   while (current) {
     const n = current.name.toLowerCase()
-    if (n === 'cube.005' || n === 'cube005' || n.startsWith('cube.005')) return true
+    if (
+      n === 'cube.005' ||
+      n === 'cube005' ||
+      n.startsWith('cube.005') ||
+      n.includes('door_knob')
+    ) {
+      return true
+    }
     current = current.parent
   }
   return false
+}
+
+function findDoorMesh(roomRoot: THREE.Object3D): THREE.Object3D | null {
+  let found: THREE.Object3D | null = null
+  roomRoot.traverse((obj) => {
+    const n = obj.name.toLowerCase()
+    if (n === 'cube.005' || n === 'cube005' || n.startsWith('cube.005')) {
+      found = obj
+    }
+  })
+  return found
+}
+
+function createDoorKnob(): THREE.Group {
+  const group = new THREE.Group()
+  group.name = 'Door_Knob'
+
+  const plateMat = new THREE.MeshStandardMaterial({
+    color: '#2a2c32',
+    metalness: 0.72,
+    roughness: 0.38,
+    envMapIntensity: 0.55,
+  })
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: '#c4a15a',
+    metalness: 0.88,
+    roughness: 0.28,
+    envMapIntensity: 0.7,
+  })
+  const darkBrass = new THREE.MeshStandardMaterial({
+    color: '#8a6d38',
+    metalness: 0.82,
+    roughness: 0.4,
+    envMapIntensity: 0.55,
+  })
+
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.155, 0.01), plateMat)
+  plate.name = 'Door_Knob_Plate'
+  plate.castShadow = true
+  group.add(plate)
+
+  const keyhole = new THREE.Mesh(new THREE.CircleGeometry(0.006, 12), darkBrass)
+  keyhole.position.set(0, -0.048, 0.006)
+  group.add(keyhole)
+
+  const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.012, 20), darkBrass)
+  rose.rotation.x = Math.PI / 2
+  rose.position.z = 0.01
+  rose.castShadow = true
+  group.add(rose)
+
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.042, 16), brassMat)
+  stem.rotation.x = Math.PI / 2
+  stem.position.z = 0.032
+  stem.castShadow = true
+  group.add(stem)
+
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 24, 18), brassMat)
+  knob.name = 'Door_Knob_Ball'
+  knob.scale.set(1, 1, 0.82)
+  knob.position.z = 0.062
+  knob.castShadow = true
+  group.add(knob)
+
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0035, 10, 20), darkBrass)
+  ring.position.z = 0.048
+  group.add(ring)
+
+  group.scale.setScalar(1.75)
+  return group
+}
+
+function attachDoorKnob(roomRoot: THREE.Object3D): THREE.Group | null {
+  const door = findDoorMesh(roomRoot)
+  if (!door) return null
+
+  const existing = door.getObjectByName('Door_Knob')
+  if (existing) existing.parent?.remove(existing)
+
+  door.updateWorldMatrix(true, true)
+  const box = new THREE.Box3().setFromObject(door)
+  const size = box.getSize(new THREE.Vector3())
+
+  // Room-facing face is +Z (back wall on -Z). Knob sits mid-door, toward the room center (-X).
+  const worldPos = new THREE.Vector3(
+    box.min.x + size.x * 0.2,
+    THREE.MathUtils.clamp(1.62, box.min.y + 0.55, box.max.y - 0.55),
+    box.max.z + 0.006,
+  )
+
+  const knob = createDoorKnob()
+  door.add(knob)
+  door.worldToLocal(worldPos)
+  knob.position.copy(worldPos)
+
+  const worldQuat = new THREE.Quaternion()
+  door.getWorldQuaternion(worldQuat)
+  knob.quaternion.copy(worldQuat.invert())
+  return knob
 }
 
 type PlantToy = {
@@ -477,13 +597,84 @@ function setupPlantToy(roomRoot: THREE.Object3D): PlantToy | null {
   return { meshes, drops, origins, potY: potWorld.y, play: 0 }
 }
 
-function tintLavaBlob(mesh: THREE.Mesh, color: THREE.Color, delta: number) {
+function lavaMatName(mat: THREE.Material): string {
+  return (mat.name || '').toLowerCase()
+}
+
+function restoreLavaHardware(mat: THREE.MeshStandardMaterial) {
+  mat.map = null
+  mat.emissiveMap = null
+  mat.color.set('#8d9096')
+  if (mat.emissive) mat.emissive.set('#000000')
+  mat.emissiveIntensity = 0
+  mat.metalness = 0.62
+  mat.roughness = 0.38
+  mat.transparent = false
+  mat.opacity = 1
+  mat.depthWrite = true
+  mat.envMapIntensity = 0.45
+  mat.userData.lavaKind = 'hardware'
+  const physical = mat as THREE.MeshPhysicalMaterial
+  if (physical.isMeshPhysicalMaterial) {
+    physical.transmission = 0
+    physical.thickness = 0
+  }
+  mat.needsUpdate = true
+}
+
+function prepareLavaTintable(mesh: THREE.Mesh, kind: 'glass' | 'blob') {
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-  const k = 1 - Math.exp(-7 * delta)
   for (const material of materials) {
     const mat = material as THREE.MeshStandardMaterial
-    if (mat.color) mat.color.lerp(color, k)
-    if (mat.emissive) mat.emissive.lerp(color, k)
+    if (!mat?.color) continue
+    const name = lavaMatName(mat)
+    if (name.includes('phong3')) {
+      restoreLavaHardware(mat)
+      continue
+    }
+    const isGlassSlot = name.includes('phong1')
+    const isWaxSlot = name.includes('phong2')
+    if (kind === 'glass' && isWaxSlot) continue
+    if (kind === 'blob' && isGlassSlot) continue
+    if (kind === 'glass' && !isGlassSlot && (isWaxSlot || name.includes('phong'))) continue
+    if (kind === 'blob' && !isWaxSlot && (isGlassSlot || name.includes('phong3'))) continue
+
+    mat.map = null
+    mat.emissiveMap = null
+    mat.color.set('#ffffff')
+    if (mat.emissive) mat.emissive.set('#000000')
+    mat.metalness = kind === 'blob' ? 0.04 : 0
+    mat.roughness = kind === 'blob' ? 0.32 : 0.12
+    mat.emissiveIntensity = kind === 'blob' ? 1.05 : 0.55
+    mat.envMapIntensity = 0.2
+    mat.userData.lavaKind = kind
+    if (kind === 'glass') {
+      mat.transparent = true
+      mat.opacity = Math.min(mat.opacity ?? 1, 0.82)
+      const physical = mat as THREE.MeshPhysicalMaterial
+      if (physical.isMeshPhysicalMaterial) {
+        physical.transmission = Math.max(physical.transmission ?? 0, 0.35)
+        physical.thickness = Math.max(physical.thickness ?? 0, 0.08)
+        physical.attenuationColor?.set('#ffffff')
+      }
+    }
+    mat.needsUpdate = true
+  }
+}
+
+function tintLavaMesh(mesh: THREE.Mesh, target: THREE.Color, delta: number) {
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+  const k = 1 - Math.exp(-8 * delta)
+  for (const material of materials) {
+    const mat = material as THREE.MeshStandardMaterial
+    const kind = mat.userData?.lavaKind
+    if (kind !== 'glass' && kind !== 'blob') continue
+    if (mat.color) mat.color.lerp(target, k)
+    if (mat.emissive) mat.emissive.lerp(target, k)
+    const physical = mat as THREE.MeshPhysicalMaterial
+    if (physical.isMeshPhysicalMaterial && physical.attenuationColor) {
+      physical.attenuationColor.lerp(target, k)
+    }
   }
 }
 
@@ -713,7 +904,7 @@ function setupLightSwitch(roomRoot: THREE.Object3D): {
 
 export function RoomModel() {
   const { scene } = useGLTF(ROOM_MODEL_URL)
-  const [heroMap, projectsMap] = useTexture([SCREEN_HERO_URL, SCREEN_PROJECTS_URL])
+  const [heroMap] = useTexture([SCREEN_HERO_URL])
   const {
     hovered,
     setHovered,
@@ -755,13 +946,11 @@ export function RoomModel() {
   const root = useMemo(() => scene.clone(true), [scene])
 
   useLayoutEffect(() => {
-    for (const map of [heroMap, projectsMap]) {
-      map.colorSpace = THREE.SRGBColorSpace
-      map.anisotropy = 8
-      // Match glTF UV convention on exported meshes
-      map.flipY = false
-      map.needsUpdate = true
-    }
+    heroMap.colorSpace = THREE.SRGBColorSpace
+    heroMap.anisotropy = 8
+    // Match glTF UV convention on exported meshes
+    heroMap.flipY = false
+    heroMap.needsUpdate = true
 
     const entries: MeshEntry[] = []
     deskBulbs.current = []
@@ -781,7 +970,6 @@ export function RoomModel() {
       coasting: false,
     }
     coffeeSteam.current = attachCoffeeSteam(root)
-    lavaBlobs.current = setupLavaBlobs(root)
     plantToy.current = setupPlantToy(root)
     lightSwitch.current = setupLightSwitch(root)
 
@@ -805,10 +993,9 @@ export function RoomModel() {
         if (/interact_laptop/i.test(p.name)) underLaptop = true
       }
 
-      // Force portfolio screenshots onto the two monitors (iso left=009, right=007)
+      // Left GLB glass fallback (iso-left Cube.009). Right screen is the overlay.
       const isLeftMonitor = meshName.includes('009')
-      const isRightMonitor = meshName.includes('007')
-      const screenMap = isLeftMonitor ? heroMap : isRightMonitor ? projectsMap : null
+      const screenMap = isLeftMonitor ? heroMap : null
 
       let underLavaLamp = false
       let underDeskLamp = false
@@ -1005,6 +1192,10 @@ export function RoomModel() {
           prepared.emissiveIntensity = 0
           prepared.envMapIntensity = 0.2
         } else if (isLavaTemplate) {
+          if (name.includes('phong3')) {
+            restoreLavaHardware(prepared)
+            return prepared
+          }
           prepared.userData.keepLavaTemplate = true
           prepared.userData.baseEmissiveIntensity = prepared.emissiveIntensity ?? 0
           if (prepared.map) {
@@ -1101,7 +1292,9 @@ export function RoomModel() {
 
     meshes.current = entries
     posterEggs.current = setupPosterEggs(root)
-  }, [root, heroMap, projectsMap])
+    attachDoorKnob(root)
+    lavaBlobs.current = setupLavaBlobs(root)
+  }, [root, heroMap])
 
   useCursor(hovered !== null || switchHovered || toyHovered)
 
@@ -1311,11 +1504,17 @@ export function RoomModel() {
       if (!lavaLamp.paused) lavaClock.current += delta
       const t = lavaClock.current
       lavaTint.current.set(LAVA_PALETTE[lavaLamp.colorIndex])
+      _lavaGlass.copy(lavaTint.current).multiplyScalar(lavaLamp.paused ? 0.35 : 0.62)
+      _lavaWax.copy(lavaTint.current).lerp(_lavaWhite, lavaLamp.paused ? 0.08 : 0.22)
+      if (lavaLamp.paused) _lavaWax.multiplyScalar(0.45)
+      for (const glassMesh of lava.glassMeshes) {
+        tintLavaMesh(glassMesh, _lavaGlass, delta)
+      }
       const { glass, _world, _local } = lava
       for (const blob of lava.blobs) {
         const { mesh, baseWorld, baseScale, halfXZ, halfY, phase, speed, squash } = blob
         if (!mesh.parent) continue
-        tintLavaBlob(mesh, lavaTint.current, delta)
+        tintLavaMesh(mesh, _lavaWax, delta)
 
         const w = t * speed + phase
         const rise = Math.sin(w)

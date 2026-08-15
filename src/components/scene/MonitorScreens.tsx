@@ -1,9 +1,10 @@
-import { Html, useTexture } from '@react-three/drei'
+import { Html } from '@react-three/drei'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { WindowsDesktop } from '@/components/desktop/WindowsDesktop'
 import { createDesktopPreviewTexture } from '@/components/desktop/createDesktopPreview'
+import { createPortfolioPreviewTexture } from '@/components/desktop/createPortfolioPreview'
 import {
   DESKTOP_DISTANCE_FACTOR,
   DESKTOP_RESOLUTION,
@@ -11,8 +12,6 @@ import {
   RIGHT_MONITOR,
 } from '@/config/roomModel'
 import { useRoom } from '@/state/roomStore'
-
-const PROJECTS_URL = '/images/screens/monitor-projects.jpg'
 
 function MonitorGlow({ width, height, lit }: { width: number; height: number; lit: boolean }) {
   const halo = useRef<THREE.MeshBasicMaterial>(null)
@@ -139,15 +138,12 @@ function LeftMonitor() {
 }
 
 function RightMonitor() {
-  const map = useTexture(PROJECTS_URL)
+  const map = useMemo(() => createPortfolioPreviewTexture(), [])
   const { hovered, active, setHovered, setActive, introDone } = useRoom()
   const lit = active !== 'monitors' && hovered === 'monitors'
 
   useLayoutEffect(() => {
-    map.colorSpace = THREE.SRGBColorSpace
-    map.anisotropy = 8
-    map.flipY = true
-    map.needsUpdate = true
+    return () => map.dispose()
   }, [map])
 
   return (
