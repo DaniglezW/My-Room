@@ -1,11 +1,33 @@
 {
   "name": "my-room",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
+  "description": "Interactive 3D room portfolio — Blender scene, live lighting, and a working fake Windows desk.",
+  "author": "Daniel González Lorenzo",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DaniglezW/My-Room.git"
+  },
+  "homepage": "https://github.com/DaniglezW/My-Room",
+  "bugs": {
+    "url": "https://github.com/DaniglezW/My-Room/issues"
+  },
+  "keywords": [
+    "portfolio",
+    "three.js",
+    "react-three-fiber",
+    "blender",
+    "3d",
+    "vite"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -20,7 +42,6 @@
     "@types/react-dom": "^19.1.9",
     "@types/three": "^0.180.0",
     "@vitejs/plugin-react": "^5.0.2",
-    "playwright": "^1.62.1",
     "typescript": "~5.9.2",
     "vite": "^7.1.3"
   }

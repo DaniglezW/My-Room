@@ -303,7 +303,6 @@ const METEOR_COUNT = 2
 const METEOR_VERTS = 6
 const METEOR_COLORS = ['#e8f4ff', '#00f0ff', '#ff9ae8', '#c8b0ff', '#ffe7a8']
 const _radial = new THREE.Vector3()
-const _scratch = new THREE.Vector3()
 const _side = new THREE.Vector3()
 const _head = new THREE.Vector3()
 const _tail = new THREE.Vector3()

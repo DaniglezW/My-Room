@@ -1,14 +1,19 @@
 node_modules
 dist
 .DS_Store
+Thumbs.db
 *.local
+.env
+.env.*
 .vscode/*
 !.vscode/extensions.json
+.idea
 
 # TypeScript incremental cache
 tsconfig.tsbuildinfo
 
 # Blender source is ~150MB+ (GitHub limit is 100MB). The site uses public/models/room.glb.
 blender/
+*.blend
 *.blend1
 *.blend2

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="10" fill="#05010c"/>
+
+  <!-- Floor -->
+  <polygon points="32,54 54,43 32,32 10,43" fill="#12081c"/>
+  <polyline points="21,48.5 32,43 43,48.5" fill="none" stroke="#00f0ff" stroke-width="0.6" opacity="0.35"/>
+  <polyline points="16,45.5 32,37.5 48,45.5" fill="none" stroke="#ff2bd6" stroke-width="0.45" opacity="0.28"/>
+
+  <!-- Right wall -->
+  <polygon points="32,32 54,43 54,19 32,8" fill="#1a0a2a"/>
+  <polygon points="32,32 54,43 54,19 32,8" fill="url(#rightShade)"/>
+  <!-- tiny window -->
+  <polygon points="40,22 48,26 48,34 40,30" fill="#0b1c28" stroke="#00f0ff" stroke-width="0.7" opacity="0.85"/>
+  <line x1="32" y1="10" x2="52" y2="20" stroke="#ff2bd6" stroke-width="1.2" opacity="0.7"/>
+
+  <!-- Left wall -->
+  <polygon points="32,32 10,43 10,19 32,8" fill="#251038"/>
+  <polygon points="32,32 10,43 10,19 32,8" fill="url(#leftShade)"/>
+
+  <!-- Poster frame with D -->
+  <polygon points="28,14.5 16,20.5 16,34.5 28,28.5" fill="#07040e" stroke="#00f0ff" stroke-width="1.1"/>
+  <g transform="matrix(11.2,-5.6,0,12.2,17.2,21.2)" fill="#00f0ff">
+    <path fill-rule="evenodd" d="M0.08 0.08 H0.34 C0.78 0.08 0.92 0.28 0.92 0.5 C0.92 0.72 0.78 0.92 0.34 0.92 H0.08 Z M0.28 0.26 V0.74 H0.36 C0.62 0.74 0.7 0.64 0.7 0.5 C0.7 0.36 0.62 0.26 0.36 0.26 Z"/>
+  </g>
+
+  <!-- Floor front edge highlight -->
+  <polyline points="10,43 32,54 54,43" fill="none" stroke="#00f0ff" stroke-width="0.7" opacity="0.25"/>
+
+  <defs>
+    <linearGradient id="leftShade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff2bd6" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="rightShade" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#00f0ff" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+</svg>
