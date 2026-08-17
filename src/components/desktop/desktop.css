@@ -684,20 +684,6 @@
   min-width: 0;
 }
 
-.screen-zoom {
-  width: 1600px;
-  height: 732px;
-  overflow: hidden;
-  touch-action: none;
-}
-
-.screen-zoom-inner {
-  width: 1600px;
-  height: 732px;
-  transform-origin: 0 0;
-  will-change: transform;
-}
-
 .win-os.is-compact {
   --win-bar: 56px;
   width: 100%;

@@ -129,23 +129,27 @@ export const CAMERA_LIMITS = {
 }
 
 /**
- * Wider orbit on phones than desktop, but stay in the open +X/+Z corner.
- * The desk wall (-X) and door/bed wall (-Z) are hard stops — never go behind them.
+ * Phone orbit: yaw from the bed wall (theta 0, looking along -Z)
+ * to the desk wall (theta π/2, looking along -X). Pitch down to horizontal.
+ * Stop when the camera is square to each wall — not behind it.
  */
 export const CAMERA_LIMITS_TOUCH = {
   polarMin: 0.55,
-  polarMax: 1.52,
-  azimutMin: 0.42,
-  azimutMax: 1.42,
+  polarMax: Math.PI / 2,
+  azimutMin: 0,
+  azimutMax: Math.PI / 2,
   radiusMin: 9.4,
   radiusMax: 24,
   zoomOutFov: 50,
 }
 
-/** Keep the phone camera inside the room: walls on -X / -Z. */
-export const CAMERA_TOUCH_OPEN_CORNER = {
-  minX: 2.45,
-  minZ: 1.75,
+/**
+ * Last line before the real walls (desk ≈ -3.57 X, bed ≈ -2.85 Z).
+ * Loose enough to reach axis-aligned views; tight enough not to clip through.
+ */
+export const CAMERA_TOUCH_WALLS = {
+  minX: -1.85,
+  minZ: -1.15,
 }
 
 const SHELF_BOARD_RE = /^Cube[._]?01[345]([._]|$)/i

@@ -3,7 +3,6 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { WindowsDesktop } from '@/components/desktop/WindowsDesktop'
-import { ScreenZoom } from '@/components/desktop/ScreenZoom'
 import { createDesktopPreviewTexture } from '@/components/desktop/createDesktopPreview'
 import { createPortfolioPreviewTexture } from '@/components/desktop/createPortfolioPreview'
 import { DESKTOP_DISTANCE_FACTOR, DESKTOP_RESOLUTION, LEFT_MONITOR, RIGHT_MONITOR } from '@/config/roomModel'
@@ -127,13 +126,11 @@ function LeftMonitor() {
             overflow: 'hidden',
           }}
         >
-          <ScreenZoom enabled={touch}>
-            <WindowsDesktop
-              locale={locale}
-              interactive={focused}
-              onShutdown={() => setActive(null)}
-            />
-          </ScreenZoom>
+          <WindowsDesktop
+            locale={locale}
+            interactive={focused}
+            onShutdown={() => setActive(null)}
+          />
         </Html>
       )}
     </group>

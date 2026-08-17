@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { DESKTOP_APPS, DESKTOP_PROFILE, type DesktopAppId } from '@/config/desktop'
 import { translations, type Locale } from '@/i18n/translations'
+import { consumeOrbitGesture } from '@/state/cameraGesture'
 import { toggleNightRadio, useNightRadio } from '@/state/nightRadio'
 import { AppIcon } from './AppIcon'
 import { TerminalApp } from './apps/TerminalApp'
@@ -166,7 +167,7 @@ export function WindowsDesktop({
             data-selected={selected === app.id}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => {
-              if (!interactive) return
+              if (!interactive || consumeOrbitGesture()) return
               setSelected(app.id)
               openApp(app.id)
             }}

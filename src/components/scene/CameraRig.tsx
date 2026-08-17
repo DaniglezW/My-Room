@@ -9,7 +9,7 @@ import {
   CAMERA_LIMITS,
   CAMERA_LIMITS_TOUCH,
   CAMERA_MONITOR_FOV,
-  CAMERA_TOUCH_OPEN_CORNER,
+  CAMERA_TOUCH_WALLS,
   LEFT_MONITOR,
 } from '@/config/roomModel'
 import { isTouchUi } from '@/hooks/useTouchUi'
@@ -48,14 +48,11 @@ function limitsFor(touch: boolean) {
 function keepTouchInRoom(spherical: THREE.Spherical) {
   _offset.setFromSpherical(spherical)
   _next.copy(CAMERA_HOME.target).add(_offset)
-  if (
-    _next.x >= CAMERA_TOUCH_OPEN_CORNER.minX &&
-    _next.z >= CAMERA_TOUCH_OPEN_CORNER.minZ
-  ) {
+  if (_next.x >= CAMERA_TOUCH_WALLS.minX && _next.z >= CAMERA_TOUCH_WALLS.minZ) {
     return
   }
-  _next.x = Math.max(_next.x, CAMERA_TOUCH_OPEN_CORNER.minX)
-  _next.z = Math.max(_next.z, CAMERA_TOUCH_OPEN_CORNER.minZ)
+  _next.x = Math.max(_next.x, CAMERA_TOUCH_WALLS.minX)
+  _next.z = Math.max(_next.z, CAMERA_TOUCH_WALLS.minZ)
   _next.sub(CAMERA_HOME.target)
   _next.setLength(spherical.radius)
   spherical.setFromVector3(_next)
@@ -80,6 +77,9 @@ export function CameraRig() {
   const last = useRef({ x: 0, y: 0 })
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const pinch = useRef<{ dist: number; radius: number } | null>(null)
+  const deskPointers = useRef(new Map<number, { x: number; y: number }>())
+  const deskPinch = useRef<{ dist: number; zoom: number } | null>(null)
+  const monitorZoom = useRef(1)
 
   const prevActive = useRef(active)
 
@@ -224,6 +224,66 @@ export function CameraRig() {
     applyHomeSpherical(targetSpherical.current, isTouchUi())
   }, [active, introDone, entered])
 
+  useEffect(() => {
+    if (active !== 'monitors') {
+      monitorZoom.current = 1
+      deskPinch.current = null
+      deskPointers.current.clear()
+      return
+    }
+
+    const onDown = (e: PointerEvent) => {
+      if (!isTouchUi()) return
+      deskPointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (deskPointers.current.size < 2) return
+      e.preventDefault()
+      e.stopPropagation()
+      const pts = [...deskPointers.current.values()]
+      const dist = Math.max(Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), 1)
+      deskPinch.current = { dist, zoom: monitorZoom.current }
+      markOrbitGesture()
+    }
+
+    const onMove = (e: PointerEvent) => {
+      if (!isTouchUi()) return
+      if (deskPointers.current.has(e.pointerId)) {
+        deskPointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      }
+      const p = deskPinch.current
+      if (!p || deskPointers.current.size < 2) return
+      e.preventDefault()
+      e.stopPropagation()
+      const pts = [...deskPointers.current.values()]
+      const dist = Math.max(Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), 1)
+      monitorZoom.current = THREE.MathUtils.clamp(p.zoom * (p.dist / dist), 0.28, 1.4)
+      markOrbitGesture()
+    }
+
+    const onUp = (e: PointerEvent) => {
+      deskPointers.current.delete(e.pointerId)
+      if (deskPointers.current.size < 2) deskPinch.current = null
+    }
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!isTouchUi() || e.touches.length < 2) return
+      e.preventDefault()
+    }
+
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('pointermove', onMove, true)
+    window.addEventListener('pointerup', onUp, true)
+    window.addEventListener('pointercancel', onUp, true)
+    window.addEventListener('touchmove', onTouchMove, { capture: true, passive: false })
+
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('pointermove', onMove, true)
+      window.removeEventListener('pointerup', onUp, true)
+      window.removeEventListener('pointercancel', onUp, true)
+      window.removeEventListener('touchmove', onTouchMove, true)
+    }
+  }, [active])
+
   useFrame((_, delta) => {
     const persp = camera as THREE.PerspectiveCamera
     const touch = isTouchUi()
@@ -279,9 +339,9 @@ export function CameraRig() {
       const halfTan = Math.tan(fovRad * 0.5)
       const distH = LEFT_MONITOR.height * 0.5 / halfTan
       const distW = LEFT_MONITOR.width * 0.5 / (halfTan * aspect)
-      const dist = touch
-        ? Math.max(distH, distW) * 1.28
-        : Math.max(distH, distW) * 1.1
+      const dist =
+        (touch ? Math.max(distH, distW) * 1.28 : Math.max(distH, distW) * 1.1) *
+        (touch ? monitorZoom.current : 1)
 
       _normal.set(Math.sin(LEFT_MONITOR.yaw), 0, Math.cos(LEFT_MONITOR.yaw))
       _focusLook.copy(LEFT_MONITOR.position)
