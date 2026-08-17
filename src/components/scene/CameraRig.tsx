@@ -7,9 +7,13 @@ import {
   CAMERA_HOME_FOV,
   CAMERA_INTRO_FOV,
   CAMERA_LIMITS,
+  CAMERA_LIMITS_TOUCH,
   CAMERA_MONITOR_FOV,
+  CAMERA_TOUCH_OPEN_CORNER,
   LEFT_MONITOR,
 } from '@/config/roomModel'
+import { isTouchUi } from '@/hooks/useTouchUi'
+import { markOrbitGesture } from '@/state/cameraGesture'
 import { useRoom } from '@/state/roomStore'
 
 function easeInOutCubic(t: number) {
@@ -24,6 +28,39 @@ const _next = new THREE.Vector3()
 const HOME_SPHERICAL = new THREE.Spherical().setFromVector3(
   CAMERA_HOME.position.clone().sub(CAMERA_HOME.target),
 )
+
+function applyHomeSpherical(out: THREE.Spherical, touch: boolean) {
+  out.copy(HOME_SPHERICAL)
+  if (touch) out.radius = Math.max(out.radius * 1.24, CAMERA_LIMITS_TOUCH.radiusMin)
+}
+
+function homePosition(touch: boolean) {
+  if (!touch) return CAMERA_HOME.position
+  return CAMERA_HOME.target.clone().add(
+    CAMERA_HOME.position.clone().sub(CAMERA_HOME.target).multiplyScalar(1.24),
+  )
+}
+
+function limitsFor(touch: boolean) {
+  return touch ? CAMERA_LIMITS_TOUCH : CAMERA_LIMITS
+}
+
+function keepTouchInRoom(spherical: THREE.Spherical) {
+  _offset.setFromSpherical(spherical)
+  _next.copy(CAMERA_HOME.target).add(_offset)
+  if (
+    _next.x >= CAMERA_TOUCH_OPEN_CORNER.minX &&
+    _next.z >= CAMERA_TOUCH_OPEN_CORNER.minZ
+  ) {
+    return
+  }
+  _next.x = Math.max(_next.x, CAMERA_TOUCH_OPEN_CORNER.minX)
+  _next.z = Math.max(_next.z, CAMERA_TOUCH_OPEN_CORNER.minZ)
+  _next.sub(CAMERA_HOME.target)
+  _next.setLength(spherical.radius)
+  spherical.setFromVector3(_next)
+  spherical.makeSafe()
+}
 
 export function CameraRig() {
   const { camera, gl, size } = useThree()
@@ -41,6 +78,8 @@ export function CameraRig() {
   const dragging = useRef(false)
   const pendingDrag = useRef(false)
   const last = useRef({ x: 0, y: 0 })
+  const pointers = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ dist: number; radius: number } | null>(null)
 
   const prevActive = useRef(active)
 
@@ -51,40 +90,83 @@ export function CameraRig() {
 
   useEffect(() => {
     const el = gl.domElement
+    el.style.touchAction = 'none'
 
     const onPointerDown = (e: PointerEvent) => {
       if (active || !introDone) return
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      if (pointers.current.size >= 2) {
+        pendingDrag.current = false
+        dragging.current = false
+        const pts = [...pointers.current.values()]
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
+        pinch.current = { dist: Math.max(dist, 1), radius: targetSpherical.current.radius }
+        return
+      }
+      pinch.current = null
       pendingDrag.current = true
       dragging.current = false
       last.current = { x: e.clientX, y: e.clientY }
     }
 
     const onPointerMove = (e: PointerEvent) => {
-      if (!pendingDrag.current || active || !introDone) return
+      if (active || !introDone) return
+      if (pointers.current.has(e.pointerId)) {
+        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      }
+
+      if (pointers.current.size >= 2 && pinch.current) {
+        const pts = [...pointers.current.values()]
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)
+        const factor = pinch.current.dist / Math.max(dist, 1)
+        const lim = limitsFor(isTouchUi())
+        targetSpherical.current.radius = THREE.MathUtils.clamp(
+          pinch.current.radius * factor,
+          lim.radiusMin,
+          lim.radiusMax,
+        )
+        if (isTouchUi()) keepTouchInRoom(targetSpherical.current)
+        markOrbitGesture()
+        return
+      }
+
+      if (!pendingDrag.current) return
       const dx = e.clientX - last.current.x
       const dy = e.clientY - last.current.y
       if (!dragging.current) {
-        if (dx * dx + dy * dy < 144) return
+        if (dx * dx + dy * dy < 64) return
         dragging.current = true
-        el.setPointerCapture(e.pointerId)
+        markOrbitGesture()
+        try {
+          el.setPointerCapture(e.pointerId)
+        } catch {
+          /* ignore */
+        }
       }
       last.current = { x: e.clientX, y: e.clientY }
 
-      targetSpherical.current.theta -= dx * 0.0035
-      targetSpherical.current.phi -= dy * 0.0025
+      const touch = isTouchUi()
+      const lim = limitsFor(touch)
+      const yawSpeed = touch ? 0.0082 : 0.0035
+      const pitchSpeed = touch ? 0.006 : 0.0025
+      targetSpherical.current.theta -= dx * yawSpeed
+      targetSpherical.current.phi -= dy * pitchSpeed
       targetSpherical.current.theta = THREE.MathUtils.clamp(
         targetSpherical.current.theta,
-        CAMERA_LIMITS.azimutMin,
-        CAMERA_LIMITS.azimutMax,
+        lim.azimutMin,
+        lim.azimutMax,
       )
       targetSpherical.current.phi = THREE.MathUtils.clamp(
         targetSpherical.current.phi,
-        CAMERA_LIMITS.polarMin,
-        CAMERA_LIMITS.polarMax,
+        lim.polarMin,
+        lim.polarMax,
       )
+      if (touch) keepTouchInRoom(targetSpherical.current)
     }
 
     const onPointerUp = (e: PointerEvent) => {
+      pointers.current.delete(e.pointerId)
+      if (pointers.current.size < 2) pinch.current = null
       pendingDrag.current = false
       dragging.current = false
       try {
@@ -97,26 +179,38 @@ export function CameraRig() {
     const onWheel = (e: WheelEvent) => {
       if (active || !introDone) return
       e.preventDefault()
+      const touch = isTouchUi()
+      const lim = limitsFor(touch)
       const factor = Math.exp(e.deltaY * 0.00115)
       targetSpherical.current.radius = THREE.MathUtils.clamp(
         targetSpherical.current.radius * factor,
-        CAMERA_LIMITS.radiusMin,
-        CAMERA_LIMITS.radiusMax,
+        lim.radiusMin,
+        lim.radiusMax,
       )
+      if (touch) keepTouchInRoom(targetSpherical.current)
+    }
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (active || !introDone) return
+      e.preventDefault()
     }
 
     el.addEventListener('pointerdown', onPointerDown)
     el.addEventListener('pointermove', onPointerMove)
     el.addEventListener('pointerup', onPointerUp)
+    el.addEventListener('pointercancel', onPointerUp)
     el.addEventListener('pointerleave', onPointerUp)
     el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('touchmove', onTouchMove, { passive: false })
 
     return () => {
       el.removeEventListener('pointerdown', onPointerDown)
       el.removeEventListener('pointermove', onPointerMove)
       el.removeEventListener('pointerup', onPointerUp)
+      el.removeEventListener('pointercancel', onPointerUp)
       el.removeEventListener('pointerleave', onPointerUp)
       el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('touchmove', onTouchMove)
     }
   }, [gl, active, introDone])
 
@@ -126,16 +220,23 @@ export function CameraRig() {
     if (!leavingFocus || !introDone || !entered) return
     spherical.current.copy(HOME_SPHERICAL)
     targetSpherical.current.copy(HOME_SPHERICAL)
+    applyHomeSpherical(spherical.current, isTouchUi())
+    applyHomeSpherical(targetSpherical.current, isTouchUi())
   }, [active, introDone, entered])
 
   useFrame((_, delta) => {
     const persp = camera as THREE.PerspectiveCamera
+    const touch = isTouchUi()
+    const lim = limitsFor(touch)
+    const portrait = size.height > size.width * 1.05
+    const homeFov = touch ? (portrait ? 44 : 38) : CAMERA_HOME_FOV
+    const introFov = touch ? (portrait ? 54 : 48) : CAMERA_INTRO_FOV
 
     if (!entered) {
       persp.position.copy(CAMERA_HOME.introFrom)
       lookTarget.current.copy(CAMERA_HOME.target)
       persp.lookAt(lookTarget.current)
-      persp.fov = CAMERA_INTRO_FOV
+      persp.fov = introFov
       persp.updateProjectionMatrix()
       return
     }
@@ -143,27 +244,32 @@ export function CameraRig() {
     if (!introDone) {
       intro.current = Math.min(1, intro.current + delta / CAMERA_HOME.introDuration)
       const ease = easeInOutCubic(intro.current)
-      _next.copy(CAMERA_HOME.introFrom).lerp(CAMERA_HOME.position, ease)
+      _next.copy(CAMERA_HOME.introFrom).lerp(homePosition(touch), ease)
       persp.position.copy(_next)
       lookTarget.current.copy(CAMERA_HOME.target)
       persp.lookAt(lookTarget.current)
-      persp.fov = THREE.MathUtils.lerp(CAMERA_INTRO_FOV, CAMERA_HOME_FOV, ease)
+      persp.fov = THREE.MathUtils.lerp(introFov, homeFov, ease)
       persp.updateProjectionMatrix()
-      if (intro.current >= 1) setIntroDone(true)
+      if (intro.current >= 1) {
+        applyHomeSpherical(spherical.current, touch)
+        applyHomeSpherical(targetSpherical.current, touch)
+        setIntroDone(true)
+      }
       return
     }
 
     const zoomOut = THREE.MathUtils.smoothstep(
-      CAMERA_LIMITS.radiusMin,
-      CAMERA_LIMITS.radiusMax,
+      lim.radiusMin,
+      lim.radiusMax,
       spherical.current.radius,
     )
+    const monitorFov = touch ? 36 : CAMERA_MONITOR_FOV
     const targetFov =
       active === 'monitors'
-        ? CAMERA_MONITOR_FOV
+        ? monitorFov
         : active
-          ? (CAMERA_FOCUS[active].fov ?? CAMERA_HOME_FOV)
-          : THREE.MathUtils.lerp(CAMERA_HOME_FOV, CAMERA_LIMITS.zoomOutFov, zoomOut * zoomOut)
+          ? (CAMERA_FOCUS[active].fov ?? homeFov)
+          : THREE.MathUtils.lerp(homeFov, lim.zoomOutFov, zoomOut * zoomOut)
     persp.fov = THREE.MathUtils.damp(persp.fov, targetFov, 5, delta)
     persp.updateProjectionMatrix()
 
@@ -173,7 +279,9 @@ export function CameraRig() {
       const halfTan = Math.tan(fovRad * 0.5)
       const distH = LEFT_MONITOR.height * 0.5 / halfTan
       const distW = LEFT_MONITOR.width * 0.5 / (halfTan * aspect)
-      const dist = Math.max(distH, distW) * 1.1
+      const dist = touch
+        ? Math.max(distH, distW) * 1.28
+        : Math.max(distH, distW) * 1.1
 
       _normal.set(Math.sin(LEFT_MONITOR.yaw), 0, Math.cos(LEFT_MONITOR.yaw))
       _focusLook.copy(LEFT_MONITOR.position)
@@ -183,8 +291,17 @@ export function CameraRig() {
       desiredLook.current.copy(_focusLook)
     } else if (active) {
       const focus = CAMERA_FOCUS[active]
-      persp.position.lerp(focus.position, 1 - Math.exp(-4.5 * delta))
-      desiredLook.current.copy(focus.target)
+      if (touch) {
+        _focusLook.copy(focus.target)
+        _focusPos.copy(focus.target).add(
+          _offset.copy(focus.position).sub(focus.target).multiplyScalar(1.26),
+        )
+        persp.position.lerp(_focusPos, 1 - Math.exp(-4.5 * delta))
+        desiredLook.current.copy(_focusLook)
+      } else {
+        persp.position.lerp(focus.position, 1 - Math.exp(-4.5 * delta))
+        desiredLook.current.copy(focus.target)
+      }
     } else {
       spherical.current.theta = THREE.MathUtils.damp(
         spherical.current.theta,

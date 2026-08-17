@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useTouchUi } from '@/hooks/useTouchUi'
 import { translations, type Locale } from '@/i18n/translations'
 import { NOTE_TOOLS, requestNoteClear, setNoteTool, useNotePad } from '@/state/notebookPad'
 import { useRoom } from '@/state/roomStore'
@@ -15,6 +16,7 @@ export function Overlay() {
     switchHovered,
   } = useRoom()
   const t = translations[locale]
+  const touch = useTouchUi()
   const atDesk = active === 'monitors'
   const atNotebook = active === 'notebook'
   const hideChrome = atDesk || atNotebook
@@ -30,6 +32,7 @@ export function Overlay() {
             ? t[hovered].hoverTitle
             : null
   const pad = useNotePad()
+  const showBack = Boolean(active) && (touch || active === 'shelves') && !atNotebook
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -48,7 +51,7 @@ export function Overlay() {
           <div className="brand">
             <p className="brand-kicker">{t.kicker}</p>
             <h1>{t.brand}</h1>
-            <p>{t.tagline}</p>
+            {!touch && <p>{t.tagline}</p>}
           </div>
           <div className="lang-toggle" role="group" aria-label="Language">
             {(['en', 'es'] as Locale[]).map((code) => (
@@ -69,6 +72,20 @@ export function Overlay() {
         <div className="hover-card">
           <strong>{labelTitle}</strong>
         </div>
+      )}
+
+      {!active && (
+        <p className="hint room-hint">{touch ? t.hintTouch : t.hint}</p>
+      )}
+
+      {atDesk && touch && (
+        <p className="hint room-hint desk-zoom-hint">{t.deskZoomHint}</p>
+      )}
+
+      {showBack && (
+        <button type="button" className="focus-back" onClick={() => setActive(null)}>
+          {t.close}
+        </button>
       )}
 
       {atNotebook && (

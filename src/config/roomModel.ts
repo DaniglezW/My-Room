@@ -128,6 +128,26 @@ export const CAMERA_LIMITS = {
   zoomOutFov: 40,
 }
 
+/**
+ * Wider orbit on phones than desktop, but stay in the open +X/+Z corner.
+ * The desk wall (-X) and door/bed wall (-Z) are hard stops — never go behind them.
+ */
+export const CAMERA_LIMITS_TOUCH = {
+  polarMin: 0.55,
+  polarMax: 1.52,
+  azimutMin: 0.42,
+  azimutMax: 1.42,
+  radiusMin: 9.4,
+  radiusMax: 24,
+  zoomOutFov: 50,
+}
+
+/** Keep the phone camera inside the room: walls on -X / -Z. */
+export const CAMERA_TOUCH_OPEN_CORNER = {
+  minX: 2.45,
+  minZ: 1.75,
+}
+
 const SHELF_BOARD_RE = /^Cube[._]?01[345]([._]|$)/i
 
 export function matchHotspotName(name: string): HotspotId | null {

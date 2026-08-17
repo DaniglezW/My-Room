@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type Ref } fr
 import * as THREE from 'three'
 import { NOTEBOOK } from '@/config/roomModel'
 import { translations } from '@/i18n/translations'
+import { consumeOrbitGesture } from '@/state/cameraGesture'
 import { useNotePad, suppressNextCanvasMiss, type NoteTool } from '@/state/notebookPad'
 import { useRoom } from '@/state/roomStore'
 
@@ -149,7 +150,8 @@ function stamp(
   to: { x: number; y: number },
   tool: NoteTool,
 ) {
-  const { color, size } = BRUSH[tool]
+  const { color, size: baseSize } = BRUSH[tool]
+  const size = baseSize * (window.matchMedia('(pointer: coarse)').matches ? 1.7 : 1)
   const dist = Math.hypot(to.x - from.x, to.y - from.y)
   const steps = Math.max(1, Math.ceil(dist / (size * 0.32)))
   ctx.save()
@@ -348,6 +350,7 @@ export function DeskNotebook() {
 
   function onPageOut(e: ThreeEvent<PointerEvent>) {
     e.stopPropagation()
+    if (window.matchMedia('(pointer: coarse)').matches) return
     setHovered(null)
   }
 
@@ -377,6 +380,7 @@ export function DeskNotebook() {
   function onPageClick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation()
     suppressNextCanvasMiss()
+    if (consumeOrbitGesture()) return
     if (!introDone || focused) return
     setHovered(null)
     setActive('notebook')
@@ -390,6 +394,7 @@ export function DeskNotebook() {
   function onFocusClick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation()
     suppressNextCanvasMiss()
+    if (consumeOrbitGesture()) return
     if (!introDone) return
     setHovered(null)
     setActive('notebook')

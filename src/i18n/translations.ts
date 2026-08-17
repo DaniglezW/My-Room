@@ -7,6 +7,8 @@ export const translations = {
     tagline:
       'Full-stack developer at Atos/Eviden. Microservices, React, Angular — and this 3D space.',
     hint: 'Hover to highlight · Click to open · Drag to peek',
+    hintTouch: 'Drag to look · Pinch to zoom · Tap to open',
+    deskZoomHint: 'Pinch the screen to read · drag with two fingers',
     close: 'Close',
     backHint: 'Esc · click outside to leave the desk',
     waitingTitle: 'Waiting for your Blender room',
@@ -19,6 +21,7 @@ export const translations = {
     enterLoading: 'LOADING',
     enterBoot: 'BOOTING_SCENE',
     enterReady: 'SYSTEM READY — CLICK TO ENTER',
+    enterReadyTouch: 'SYSTEM READY — TAP TO ENTER',
     enterSoundOn: 'SOUND ON',
     enterSoundOff: 'SOUND OFF',
     monitors: {
@@ -210,6 +213,8 @@ export const translations = {
     tagline:
       'Desarrollador full-stack en Atos/Eviden. Microservicios, React, Angular — y este espacio 3D.',
     hint: 'Pasa el ratón · Clic para abrir · Arrastra para mirar',
+    hintTouch: 'Arrastra para mirar · Pellizca para zoom · Toca para abrir',
+    deskZoomHint: 'Pellizca la pantalla para leer · dos dedos para mover',
     close: 'Cerrar',
     backHint: 'Esc · clic fuera para salir del escritorio',
     waitingTitle: 'Esperando tu habitación de Blender',
@@ -222,6 +227,7 @@ export const translations = {
     enterLoading: 'CARGANDO',
     enterBoot: 'INICIANDO_ESCENA',
     enterReady: 'SISTEMA LISTO — CLIC PARA ENTRAR',
+    enterReadyTouch: 'SISTEMA LISTO — TOCA PARA ENTRAR',
     enterSoundOn: 'SONIDO ON',
     enterSoundOff: 'SONIDO OFF',
     monitors: {

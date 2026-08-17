@@ -683,3 +683,93 @@
   padding: 0;
   min-width: 0;
 }
+
+.screen-zoom {
+  width: 1600px;
+  height: 732px;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.screen-zoom-inner {
+  width: 1600px;
+  height: 732px;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.win-os.is-compact {
+  --win-bar: 56px;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+}
+
+.win-os.is-compact .win-icons {
+  top: 56px;
+  left: 12px;
+  right: 12px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.win-os.is-compact .win-icon {
+  width: 30%;
+  min-width: 96px;
+  min-height: 88px;
+  padding: 10px 6px;
+}
+
+.win-os.is-compact .win-icon-glyph,
+.win-os.is-compact .win-icon-glyph svg {
+  width: 48px;
+  height: 48px;
+}
+
+.win-os.is-compact .win-icon span {
+  font-size: 13px;
+  max-width: none;
+}
+
+.win-os.is-compact .win-sticky {
+  top: auto;
+  right: 12px;
+  bottom: calc(var(--win-bar) + 16px);
+  width: min(200px, 46vw);
+  font-size: 14px;
+}
+
+.win-os.is-compact .win-window {
+  position: absolute;
+}
+
+.win-os.is-compact .win-titlebar {
+  min-height: 44px;
+}
+
+.win-os.is-compact .win-winbtns button {
+  width: 44px;
+  height: 44px;
+}
+
+.win-os.is-compact .win-taskbar {
+  min-height: var(--win-bar);
+}
+
+.win-os.is-compact .win-tb-btn {
+  width: 44px;
+  height: 44px;
+}
+
+.win-os.is-compact .win-start {
+  width: min(100%, 420px);
+  left: 8px;
+  right: 8px;
+  bottom: calc(var(--win-bar) + 8px);
+}
+
+.win-os.is-compact .win-start-app {
+  min-height: 72px;
+}
+

@@ -3,14 +3,12 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { WindowsDesktop } from '@/components/desktop/WindowsDesktop'
+import { ScreenZoom } from '@/components/desktop/ScreenZoom'
 import { createDesktopPreviewTexture } from '@/components/desktop/createDesktopPreview'
 import { createPortfolioPreviewTexture } from '@/components/desktop/createPortfolioPreview'
-import {
-  DESKTOP_DISTANCE_FACTOR,
-  DESKTOP_RESOLUTION,
-  LEFT_MONITOR,
-  RIGHT_MONITOR,
-} from '@/config/roomModel'
+import { DESKTOP_DISTANCE_FACTOR, DESKTOP_RESOLUTION, LEFT_MONITOR, RIGHT_MONITOR } from '@/config/roomModel'
+import { useTouchUi } from '@/hooks/useTouchUi'
+import { consumeOrbitGesture } from '@/state/cameraGesture'
 import { useRoom } from '@/state/roomStore'
 
 function MonitorGlow({ width, height, lit }: { width: number; height: number; lit: boolean }) {
@@ -66,6 +64,7 @@ function MonitorGlow({ width, height, lit }: { width: number; height: number; li
 
 function LeftMonitor() {
   const { active, hovered, setHovered, setActive, locale, introDone } = useRoom()
+  const touch = useTouchUi()
   const focused = active === 'monitors'
   const lit = !focused && hovered === 'monitors'
   const preview = useMemo(() => createDesktopPreviewTexture(), [])
@@ -90,10 +89,12 @@ function LeftMonitor() {
         }}
         onPointerOut={(e: ThreeEvent<PointerEvent>) => {
           e.stopPropagation()
+          if (touch) return
           setHovered(null)
         }}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           e.stopPropagation()
+          if (consumeOrbitGesture()) return
           if (!introDone) return
           setHovered(null)
           setActive('monitors')
@@ -126,11 +127,13 @@ function LeftMonitor() {
             overflow: 'hidden',
           }}
         >
-          <WindowsDesktop
-            locale={locale}
-            interactive={focused}
-            onShutdown={() => setActive(null)}
-          />
+          <ScreenZoom enabled={touch}>
+            <WindowsDesktop
+              locale={locale}
+              interactive={focused}
+              onShutdown={() => setActive(null)}
+            />
+          </ScreenZoom>
         </Html>
       )}
     </group>
@@ -161,10 +164,12 @@ function RightMonitor() {
         }}
         onPointerOut={(e: ThreeEvent<PointerEvent>) => {
           e.stopPropagation()
+          if (window.matchMedia('(pointer: coarse)').matches) return
           setHovered(null)
         }}
         onClick={(e: ThreeEvent<MouseEvent>) => {
           e.stopPropagation()
+          if (consumeOrbitGesture()) return
           if (!introDone) return
           setHovered(null)
           setActive('monitors')

@@ -2,6 +2,7 @@ import { useProgress } from '@react-three/drei'
 import { useEffect, useState } from 'react'
 import { HOTSPOT_OBJECT_NAMES, ROOM_MODEL_URL } from '@/config/roomModel'
 import { useModelAvailability } from '@/hooks/useModelAvailability'
+import { useTouchUi } from '@/hooks/useTouchUi'
 import { translations, type Locale } from '@/i18n/translations'
 import { startNightRadio, toggleNightRadio, useNightRadio } from '@/state/nightRadio'
 import { useRoom } from '@/state/roomStore'
@@ -12,6 +13,7 @@ export function EnterGate() {
   const { ready: modelReady, checking } = useModelAvailability()
   const { progress, active } = useProgress()
   const t = translations[locale]
+  const touch = useTouchUi()
 
   const [sceneReady, setSceneReady] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -50,7 +52,7 @@ export function EnterGate() {
 
   return (
     <div
-      className={`enter-gate ${leaving ? 'is-leaving' : ''}`}
+      className={`enter-gate ${leaving ? 'is-leaving' : ''} ${touch ? 'is-touch' : ''}`}
       onTransitionEnd={(e) => {
         if (e.propertyName === 'opacity' && leaving) setGone(true)
       }}
@@ -134,7 +136,9 @@ export function EnterGate() {
           : !modelReady
             ? t.waitingTitle
             : sceneReady
-              ? t.enterReady
+              ? touch
+                ? t.enterReadyTouch
+                : t.enterReady
               : `${t.enterLoading} ${pct}%`}
       </p>
     </div>

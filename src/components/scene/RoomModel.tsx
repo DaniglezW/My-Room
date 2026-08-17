@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { matchHotspotName, ROOM_MODEL_URL } from '@/config/roomModel'
 import { type HotspotId } from '@/i18n/translations'
+import { consumeOrbitGesture } from '@/state/cameraGesture'
 import { toggleDeskLamp, useDeskLamp } from '@/state/deskLamp'
 import { cycleLavaLamp, LAVA_PALETTE, useLavaLamp } from '@/state/lavaLamp'
 import { playSip } from '@/state/sfx'
@@ -1564,6 +1565,7 @@ export function RoomModel() {
       }}
       onPointerOut={(e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation()
+        if (window.matchMedia('(pointer: coarse)').matches) return
         setSwitchHovered(false)
         setToyHovered(false)
         setDoorHovered(false)
@@ -1571,6 +1573,7 @@ export function RoomModel() {
       }}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation()
+        if (consumeOrbitGesture()) return
         if (!introDone) return
         const domTarget = e.nativeEvent.target
         if (domTarget instanceof Element && domTarget.closest('.win-os, .note-bar')) return

@@ -30,10 +30,12 @@ export function WindowsDesktop({
   locale,
   interactive,
   onShutdown,
+  compact = false,
 }: {
   locale: Locale
   interactive: boolean
   onShutdown: () => void
+  compact?: boolean
 }) {
   const t = translations[locale].desktop
   const radio = useNightRadio()
@@ -71,7 +73,7 @@ export function WindowsDesktop({
         )
       }
       const d = DEFAULTS[id]
-      return [...prev, { id, ...d, z: zRef.current, minimized: false, maximized: false }]
+      return [...prev, { id, ...d, z: zRef.current, minimized: false, maximized: compact }]
     })
     setFocus(id)
   }
@@ -143,7 +145,7 @@ export function WindowsDesktop({
   return (
     <div
       ref={rootRef}
-      className="win-os"
+      className={compact ? 'win-os is-compact' : 'win-os'}
       onPointerDown={(e) => {
         e.stopPropagation()
         if (!interactive) return
@@ -186,7 +188,9 @@ export function WindowsDesktop({
             win.minimized
               ? { display: 'none' }
               : win.maximized
-                ? { left: 0, top: 0, width: 1600, height: 684, zIndex: win.z, borderRadius: 0 }
+                ? compact
+                  ? { inset: '0 0 var(--win-bar) 0', width: 'auto', height: 'auto', zIndex: win.z, borderRadius: 0 }
+                  : { left: 0, top: 0, width: 1600, height: 684, zIndex: win.z, borderRadius: 0 }
                 : { left: win.x, top: win.y, width: win.w, height: win.h, zIndex: win.z }
           }
           onPointerDown={(e) => {
