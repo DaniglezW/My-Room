@@ -3,7 +3,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { matchHotspotName, ROOM_MODEL_URL } from '@/config/roomModel'
-import { translations, type HotspotId } from '@/i18n/translations'
+import { type HotspotId } from '@/i18n/translations'
 import { toggleDeskLamp, useDeskLamp } from '@/state/deskLamp'
 import { cycleLavaLamp, LAVA_PALETTE, useLavaLamp } from '@/state/lavaLamp'
 import { playSip } from '@/state/sfx'
@@ -680,14 +680,17 @@ function tintLavaMesh(mesh: THREE.Mesh, target: THREE.Color, delta: number) {
 
 type PosterKind = 'prophet' | 'spider' | 'hp'
 
+type SparkEgg = {
+  mesh: THREE.Mesh
+  play: number
+  baseIntensity: number
+  sparks: THREE.Points
+  sparkSeeds: Float32Array
+  sparkHome: Float32Array
+}
+
 type PosterEggs = {
-  prophet: {
-    mesh: THREE.Mesh
-    play: number
-    baseIntensity: number
-    originalMap: THREE.Texture | null
-    extraMap: THREE.Texture | null
-  }
+  prophet: SparkEgg
   spider: {
     mesh: THREE.Mesh
     ghosts: THREE.Mesh[]
@@ -695,89 +698,101 @@ type PosterEggs = {
     home: THREE.Vector3
     baseIntensity: number
   }
-  hp: {
-    mesh: THREE.Mesh
-    play: number
-    baseIntensity: number
-    sparks: THREE.Points
-    sparkSeeds: Float32Array
-    sparkHome: Float32Array
-  }
+  hp: SparkEgg
 }
 
 function resolvePosterKind(object: THREE.Object3D): PosterKind | null {
   let current: THREE.Object3D | null = object
   while (current) {
     const n = current.name.toLowerCase()
-    if (n.includes('hp2') || n.includes('prophet')) return 'prophet'
+    if (n.includes('ghost') || n.includes('sparks')) {
+      current = current.parent
+      continue
+    }
     if (n.includes('spiderman') || n.includes('spider')) return 'spider'
+    if (n.includes('hp2') || n.includes('prophet')) return 'prophet'
     if (n.includes('hp1')) return 'hp'
     current = current.parent
   }
   return null
 }
 
-function makeProphetTexture(copy: { prophetKicker: string; prophetHeadline: string; prophetSub: string }) {
-  const w = 768
-  const h = 1100
-  const canvas = document.createElement('canvas')
-  canvas.width = w
-  canvas.height = h
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Prophet canvas unavailable')
-
-  ctx.fillStyle = '#f3e6c8'
-  ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = '#111'
-  ctx.fillRect(0, 0, w, 28)
-  ctx.fillRect(0, h - 28, w, 28)
-
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#111'
-  ctx.font = '800 62px "Times New Roman", Georgia, serif'
-  ctx.fillText('THE DAILY PROPHET', w / 2, 118)
-  ctx.fillRect(48, 142, w - 96, 6)
-
-  ctx.fillStyle = '#b42318'
-  ctx.fillRect(40, 172, w - 80, 64)
-  ctx.fillStyle = '#f7ecd8'
-  ctx.font = '800 36px Georgia, serif'
-  ctx.fillText(copy.prophetKicker, w / 2, 216)
-
-  ctx.fillStyle = '#111'
-  ctx.font = '800 72px Georgia, "Times New Roman", serif'
-  const lines = copy.prophetHeadline.split('\n')
-  lines.forEach((line, i) => {
-    ctx.fillText(line, w / 2, 340 + i * 88)
-  })
-
-  ctx.font = 'italic 28px Georgia, serif'
-  ctx.fillStyle = '#3a2a20'
-  const subY = 340 + lines.length * 88 + 48
-  const words = copy.prophetSub.split(' ')
-  let row = ''
-  let rowI = 0
-  for (const word of words) {
-    const next = row ? `${row} ${word}` : word
-    if (ctx.measureText(next).width > w - 100) {
-      ctx.fillText(row, w / 2, subY + rowI * 36)
-      row = word
-      rowI += 1
-    } else {
-      row = next
-    }
+function createPosterSparks(host: THREE.Mesh, name: string) {
+  const sparkCount = 30
+  const sparkHome = new Float32Array(sparkCount * 3)
+  const sparkSeeds = new Float32Array(sparkCount)
+  for (let i = 0; i < sparkCount; i++) {
+    sparkHome[i * 3] = (Math.random() - 0.5) * 0.72
+    sparkHome[i * 3 + 1] = (Math.random() - 0.5) * 1.05
+    sparkHome[i * 3 + 2] = 0.04
+    sparkSeeds[i] = Math.random()
   }
-  if (row) ctx.fillText(row, w / 2, subY + rowI * 36)
+  let sparks = host.getObjectByName(name) as THREE.Points | undefined
+  if (!sparks) {
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(sparkHome.slice(), 3))
+    sparks = new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({
+        color: 0xffe08a,
+        size: 0.045,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        sizeAttenuation: true,
+      }),
+    )
+    sparks.name = name
+    sparks.visible = false
+    sparks.raycast = () => {}
+    host.add(sparks)
+  } else {
+    sparks.raycast = () => {}
+  }
+  return { sparks, sparkSeeds, sparkHome }
+}
 
-  ctx.strokeStyle = '#111'
-  ctx.lineWidth = 8
-  ctx.strokeRect(22, 22, w - 44, h - 44)
-
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.flipY = false
-  texture.needsUpdate = true
-  return texture
+function tickSparkEgg(egg: SparkEgg, delta: number) {
+  if (egg.play <= 0) return
+  egg.play += delta
+  const u = Math.min(1, egg.play / 2.15)
+  const mat = egg.mesh.material as THREE.MeshStandardMaterial
+  const fade = Math.sin(u * Math.PI)
+  mat.emissive.set('#ffd56a')
+  mat.emissiveIntensity = egg.baseIntensity + fade * 1.05
+  if (mat.map) {
+    mat.map.wrapS = THREE.RepeatWrapping
+    mat.map.wrapT = THREE.RepeatWrapping
+    mat.map.offset.set(Math.sin(egg.play * 6.4) * 0.028 * fade, Math.cos(egg.play * 5.1) * 0.022 * fade)
+    mat.map.repeat.set(1.06, 1.06)
+  }
+  const sparkMat = egg.sparks.material as THREE.PointsMaterial
+  const pos = egg.sparks.geometry.getAttribute('position')
+  egg.sparks.visible = true
+  sparkMat.opacity = fade * 0.95
+  for (let i = 0; i < egg.sparkSeeds.length; i++) {
+    const seed = egg.sparkSeeds[i]
+    const rise = (egg.play * (0.35 + seed * 0.45) + seed) % 1
+    pos.setXYZ(
+      i,
+      egg.sparkHome[i * 3] + Math.sin(egg.play * 8 + seed * 12) * 0.02,
+      egg.sparkHome[i * 3 + 1] + rise * 0.55 - 0.2,
+      0.04,
+    )
+  }
+  pos.needsUpdate = true
+  if (u >= 1) {
+    egg.play = 0
+    mat.emissive.set('#ffffff')
+    mat.emissiveIntensity = egg.baseIntensity
+    if (mat.map) {
+      mat.map.offset.set(0, 0)
+      mat.map.repeat.set(1, 1)
+    }
+    sparkMat.opacity = 0
+    egg.sparks.visible = false
+  }
 }
 
 function setupPosterEggs(roomRoot: THREE.Object3D): PosterEggs | null {
@@ -810,49 +825,24 @@ function setupPosterEggs(roomRoot: THREE.Object3D): PosterEggs | null {
         ghost.name = ghostName
         ghost.renderOrder = 4
         ghost.visible = false
+        ghost.raycast = () => {}
         spiderMesh.parent.add(ghost)
+      } else {
+        ghost.raycast = () => {}
       }
       ghosts.push(ghost)
     }
   }
 
-  const sparkCount = 30
-  const sparkHome = new Float32Array(sparkCount * 3)
-  const sparkSeeds = new Float32Array(sparkCount)
-  for (let i = 0; i < sparkCount; i++) {
-    sparkHome[i * 3] = (Math.random() - 0.5) * 0.72
-    sparkHome[i * 3 + 1] = (Math.random() - 0.5) * 1.05
-    sparkHome[i * 3 + 2] = 0.04
-    sparkSeeds[i] = Math.random()
-  }
-  let sparks = hpMesh.getObjectByName('HpSparks') as THREE.Points | undefined
-  if (!sparks) {
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(sparkHome.slice(), 3))
-    sparks = new THREE.Points(
-      geo,
-      new THREE.PointsMaterial({
-        color: 0xffe08a,
-        size: 0.045,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        sizeAttenuation: true,
-      }),
-    )
-    sparks.name = 'HpSparks'
-    sparks.visible = false
-    hpMesh.add(sparks)
-  }
+  const hpSparks = createPosterSparks(hpMesh, 'HpSparks')
+  const prophetSparks = createPosterSparks(prophetMesh, 'ProphetSparks')
 
   return {
     prophet: {
       mesh: prophetMesh,
       play: 0,
       baseIntensity: prophetMat.emissiveIntensity ?? 0.16,
-      originalMap: prophetMat.map,
-      extraMap: null,
+      ...prophetSparks,
     },
     spider: {
       mesh: spiderMesh,
@@ -865,9 +855,7 @@ function setupPosterEggs(roomRoot: THREE.Object3D): PosterEggs | null {
       mesh: hpMesh,
       play: 0,
       baseIntensity: (hpMesh.material as THREE.MeshStandardMaterial).emissiveIntensity ?? 0.16,
-      sparks,
-      sparkSeeds,
-      sparkHome,
+      ...hpSparks,
     },
   }
 }
@@ -913,14 +901,14 @@ export function RoomModel() {
     mainLightsOn,
     toggleMainLights,
     introDone,
-    locale,
     setEntered,
     setIntroDone,
     setDoorHovered,
+    switchHovered,
+    setSwitchHovered,
   } = useRoom()
   const lavaLamp = useLavaLamp()
   const deskLamp = useDeskLamp()
-  const [switchHovered, setSwitchHovered] = useState(false)
   const [toyHovered, setToyHovered] = useState(false)
   const boost = useRef(0)
   const meshes = useRef<MeshEntry[]>([])
@@ -976,6 +964,7 @@ export function RoomModel() {
     root.traverse((obj) => {
       const mesh = obj as THREE.Mesh
       if (!mesh.isMesh) return
+      if (/ghost|sparks/i.test(mesh.name)) return
 
       // Room shell self-shadowing causes the wavy black banding on walls/floor.
       const isRoomShell = mesh.name === 'Cube' || mesh.name === 'Cube_1' || mesh.name === 'Cube_0'
@@ -1396,35 +1385,8 @@ export function RoomModel() {
 
     const eggs = posterEggs.current
     if (eggs) {
-      if (eggs.prophet.play > 0) {
-        eggs.prophet.play += delta
-        const u = Math.min(1, eggs.prophet.play / 3.1)
-        const prophetMat = eggs.prophet.mesh.material as THREE.MeshStandardMaterial
-        if (u < 0.1) {
-          prophetMat.color.set('#fff6dc')
-          prophetMat.emissive.set('#fff1c4')
-          prophetMat.emissiveIntensity = 2.4
-        } else if (u < 0.78) {
-          prophetMat.color.set('#ffffff')
-          prophetMat.emissive.set('#f0d9a0')
-          prophetMat.emissiveIntensity = 0.7 + Math.sin(eggs.prophet.play * 18) * 0.08
-        } else {
-          const t = (u - 0.78) / 0.22
-          prophetMat.emissive.set('#ffffff')
-          prophetMat.emissiveIntensity = THREE.MathUtils.lerp(0.7, eggs.prophet.baseIntensity, t)
-        }
-        if (u >= 1) {
-          eggs.prophet.play = 0
-          prophetMat.map = eggs.prophet.originalMap
-          prophetMat.emissiveMap = eggs.prophet.originalMap
-          prophetMat.color.set('#ffffff')
-          prophetMat.emissive.set('#ffffff')
-          prophetMat.emissiveIntensity = eggs.prophet.baseIntensity
-          prophetMat.needsUpdate = true
-          eggs.prophet.extraMap?.dispose()
-          eggs.prophet.extraMap = null
-        }
-      }
+      tickSparkEgg(eggs.prophet, delta)
+      tickSparkEgg(eggs.hp, delta)
 
       if (eggs.spider.play > 0) {
         eggs.spider.play += delta
@@ -1454,47 +1416,6 @@ export function RoomModel() {
             ghost.visible = false
             ;(ghost.material as THREE.MeshBasicMaterial).opacity = 0
           }
-        }
-      }
-
-      if (eggs.hp.play > 0) {
-        eggs.hp.play += delta
-        const u = Math.min(1, eggs.hp.play / 2.15)
-        const hpMat = eggs.hp.mesh.material as THREE.MeshStandardMaterial
-        const fade = Math.sin(u * Math.PI)
-        hpMat.emissive.set('#ffd56a')
-        hpMat.emissiveIntensity = eggs.hp.baseIntensity + fade * 1.05
-        if (hpMat.map) {
-          hpMat.map.wrapS = THREE.RepeatWrapping
-          hpMat.map.wrapT = THREE.RepeatWrapping
-          hpMat.map.offset.set(Math.sin(eggs.hp.play * 6.4) * 0.028 * fade, Math.cos(eggs.hp.play * 5.1) * 0.022 * fade)
-          hpMat.map.repeat.set(1.06, 1.06)
-        }
-        const sparkMat = eggs.hp.sparks.material as THREE.PointsMaterial
-        const pos = eggs.hp.sparks.geometry.getAttribute('position')
-        eggs.hp.sparks.visible = true
-        sparkMat.opacity = fade * 0.95
-        for (let i = 0; i < eggs.hp.sparkSeeds.length; i++) {
-          const seed = eggs.hp.sparkSeeds[i]
-          const rise = (eggs.hp.play * (0.35 + seed * 0.45) + seed) % 1
-          pos.setXYZ(
-            i,
-            eggs.hp.sparkHome[i * 3] + Math.sin(eggs.hp.play * 8 + seed * 12) * 0.02,
-            eggs.hp.sparkHome[i * 3 + 1] + rise * 0.55 - 0.2,
-            0.04,
-          )
-        }
-        pos.needsUpdate = true
-        if (u >= 1) {
-          eggs.hp.play = 0
-          hpMat.emissive.set('#ffffff')
-          hpMat.emissiveIntensity = eggs.hp.baseIntensity
-          if (hpMat.map) {
-            hpMat.map.offset.set(0, 0)
-            hpMat.map.repeat.set(1, 1)
-          }
-          sparkMat.opacity = 0
-          eggs.hp.sparks.visible = false
         }
       }
     }
@@ -1557,8 +1478,16 @@ export function RoomModel() {
     boost.current = THREE.MathUtils.damp(boost.current, target, 8, delta)
     const focusId = highlightId
 
+    const playingPoster = new Set<THREE.Mesh>()
+    if (eggs) {
+      if (eggs.spider.play > 0) playingPoster.add(eggs.spider.mesh)
+      if (eggs.prophet.play > 0) playingPoster.add(eggs.prophet.mesh)
+      if (eggs.hp.play > 0) playingPoster.add(eggs.hp.mesh)
+    }
+
     for (const entry of meshes.current) {
       if (!entry.hotspotId) continue
+      if (playingPoster.has(entry.mesh)) continue
       const materials = Array.isArray(entry.mesh.material)
         ? entry.mesh.material
         : [entry.mesh.material]
@@ -1596,6 +1525,7 @@ export function RoomModel() {
           setSwitchHovered(true)
           setToyHovered(false)
           setHovered(null)
+          setDoorHovered(false)
           return
         }
         if (isDoorObject(e.object)) {
@@ -1603,6 +1533,14 @@ export function RoomModel() {
           setToyHovered(true)
           setHovered(null)
           setDoorHovered(true)
+          return
+        }
+        const hotspot = resolveHotspotId(e.object)
+        if (hotspot === 'shelves') {
+          setSwitchHovered(false)
+          setToyHovered(false)
+          setDoorHovered(false)
+          setHovered('shelves')
           return
         }
         if (
@@ -1626,7 +1564,7 @@ export function RoomModel() {
       }}
       onPointerOut={(e: ThreeEvent<PointerEvent>) => {
         e.stopPropagation()
-        if (isLightSwitchObject(e.object)) setSwitchHovered(false)
+        setSwitchHovered(false)
         setToyHovered(false)
         setDoorHovered(false)
         setHovered(null)
@@ -1639,9 +1577,18 @@ export function RoomModel() {
         if (isDoorObject(e.object)) {
           setActive(null)
           setDoorHovered(false)
+          setSwitchHovered(false)
           setIntroDone(false)
           setEntered(false)
           return
+        }
+        if (active === 'shelves') {
+          const onShelf =
+            resolveHotspotId(e.object) === 'shelves' || isPlantObject(e.object)
+          if (!onShelf) {
+            setActive(null)
+            return
+          }
         }
         if (isLightSwitchObject(e.object)) {
           toggleMainLights()
@@ -1674,15 +1621,6 @@ export function RoomModel() {
         if (poster && posterEggs.current) {
           const eggs = posterEggs.current
           if (poster === 'prophet') {
-            const copy = translations[locale].posters
-            const extra = makeProphetTexture(copy)
-            eggs.prophet.extraMap?.dispose()
-            eggs.prophet.extraMap = extra
-            const prophetMat = eggs.prophet.mesh.material as THREE.MeshStandardMaterial
-            prophetMat.map = extra
-            prophetMat.emissiveMap = extra
-            prophetMat.color.set('#ffffff')
-            prophetMat.needsUpdate = true
             eggs.prophet.play = 0.0001
           } else if (poster === 'spider') {
             eggs.spider.play = 0.0001

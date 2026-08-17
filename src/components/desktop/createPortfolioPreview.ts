@@ -71,7 +71,7 @@ function paintChrome(ctx: CanvasRenderingContext2D, w: number, barH: number) {
   ctx.font = '500 15px Segoe UI, sans-serif'
   ctx.textAlign = 'left'
   ctx.textBaseline = 'middle'
-  ctx.fillText('daniel-gonzalez-lorenzo.vercel.app/en', 104, barH * 0.5)
+  ctx.fillText('daniel-gonzalez-lorenzo.vercel.app', 104, barH * 0.5)
 }
 
 function paintHero(ctx: CanvasRenderingContext2D, w: number, h: number, barH: number) {
@@ -112,7 +112,7 @@ function paintHero(ctx: CanvasRenderingContext2D, w: number, h: number, barH: nu
 
   ctx.fillStyle = '#f8fafc'
   ctx.font = '700 64px Segoe UI, sans-serif'
-  ctx.fillText('Daniel Gonz뿯½lez', left, top + 72)
+  ctx.fillText('Daniel Gonzalez', left, top + 72)
   ctx.fillText('Lorenzo', left, top + 140)
 
   ctx.fillStyle = '#cbd5e1'
@@ -121,7 +121,7 @@ function paintHero(ctx: CanvasRenderingContext2D, w: number, h: number, barH: nu
 
   ctx.fillStyle = '#7dd3c7'
   ctx.font = '500 16px Segoe UI, sans-serif'
-  ctx.fillText('Full-Stack Developer at Atos/Eviden  뿯½  Tenerife, Spain', left, top + 226)
+  ctx.fillText('Full-Stack Developer at Atos/Eviden  ·  Tenerife, Spain', left, top + 226)
 
   roundRect(ctx, left, top + 252, 168, 40, 8)
   ctx.fillStyle = '#2dd4bf'
@@ -140,9 +140,9 @@ function paintHero(ctx: CanvasRenderingContext2D, w: number, h: number, barH: nu
   ctx.fillText('Get in touch', left + 254, top + 272)
 
   const cards = [
-    { title: 'FinTrack', tags: 'Next.js 뿯½ PWA' },
-    { title: 'Game Hub', tags: 'React 뿯½ Spring' },
-    { title: 'Room Radar', tags: 'TypeScript 뿯½ Java' },
+    { title: 'FinTrack', tags: 'Next.js · PWA' },
+    { title: 'Game Hub', tags: 'React · Spring' },
+    { title: 'Room Radar', tags: 'TypeScript · Java' },
   ]
   const cardY = h - 86
   const cardW = 200

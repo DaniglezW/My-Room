@@ -375,7 +375,7 @@ function AppBody({
             <span key={tag}>{tag}</span>
           ))}
         </div>
-        <a href={DESKTOP_PROFILE.portfolio} target="_blank" rel="noreferrer">
+        <a href={DESKTOP_PROFILE.portfolio[locale]} target="_blank" rel="noreferrer">
           {cv.open}
         </a>
       </div>
@@ -396,7 +396,7 @@ function AppBody({
               <h3>{item.name}</h3>
               <p>{item.blurb}</p>
             </div>
-            <a href={DESKTOP_PROFILE.portfolio} target="_blank" rel="noreferrer">
+            <a href={DESKTOP_PROFILE.portfolio[locale]} target="_blank" rel="noreferrer">
               {p.open}
             </a>
           </div>

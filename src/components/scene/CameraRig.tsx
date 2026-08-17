@@ -97,8 +97,9 @@ export function CameraRig() {
     const onWheel = (e: WheelEvent) => {
       if (active || !introDone) return
       e.preventDefault()
+      const factor = Math.exp(e.deltaY * 0.00115)
       targetSpherical.current.radius = THREE.MathUtils.clamp(
-        targetSpherical.current.radius + e.deltaY * 0.0025,
+        targetSpherical.current.radius * factor,
         CAMERA_LIMITS.radiusMin,
         CAMERA_LIMITS.radiusMax,
       )
@@ -152,12 +153,17 @@ export function CameraRig() {
       return
     }
 
+    const zoomOut = THREE.MathUtils.smoothstep(
+      CAMERA_LIMITS.radiusMin,
+      CAMERA_LIMITS.radiusMax,
+      spherical.current.radius,
+    )
     const targetFov =
       active === 'monitors'
         ? CAMERA_MONITOR_FOV
         : active
           ? (CAMERA_FOCUS[active].fov ?? CAMERA_HOME_FOV)
-          : CAMERA_HOME_FOV
+          : THREE.MathUtils.lerp(CAMERA_HOME_FOV, CAMERA_LIMITS.zoomOutFov, zoomOut * zoomOut)
     persp.fov = THREE.MathUtils.damp(persp.fov, targetFov, 5, delta)
     persp.updateProjectionMatrix()
 

@@ -12,6 +12,7 @@ export default function App() {
   const [introDone, setIntroDone] = useState(false)
   const [entered, setEntered] = useState(false)
   const [doorHovered, setDoorHovered] = useState(false)
+  const [switchHovered, setSwitchHovered] = useState(false)
   const [mainLightsOn, setMainLightsOn] = useState(true)
 
   const value = useMemo(
@@ -28,11 +29,13 @@ export default function App() {
       setEntered,
       doorHovered,
       setDoorHovered,
+      switchHovered,
+      setSwitchHovered,
       mainLightsOn,
       setMainLightsOn,
       toggleMainLights: () => setMainLightsOn((v) => !v),
     }),
-    [locale, hovered, active, introDone, entered, doorHovered, mainLightsOn],
+    [locale, hovered, active, introDone, entered, doorHovered, switchHovered, mainLightsOn],
   )
 
   return (

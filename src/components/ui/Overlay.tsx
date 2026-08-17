@@ -1,20 +1,34 @@
 import { useEffect } from 'react'
-import { translations, type HotspotId, type Locale } from '@/i18n/translations'
+import { translations, type Locale } from '@/i18n/translations'
 import { NOTE_TOOLS, requestNoteClear, setNoteTool, useNotePad } from '@/state/notebookPad'
 import { useRoom } from '@/state/roomStore'
 
 export function Overlay() {
-  const { locale, setLocale, active, setActive, hovered, entered, doorHovered } = useRoom()
+  const {
+    locale,
+    setLocale,
+    active,
+    setActive,
+    hovered,
+    entered,
+    doorHovered,
+    switchHovered,
+  } = useRoom()
   const t = translations[locale]
   const atDesk = active === 'monitors'
   const atNotebook = active === 'notebook'
   const hideChrome = atDesk || atNotebook
-  const hoverCopy =
-    doorHovered && !active
-      ? t.door
-      : hovered && !active
-        ? t[hovered]
-        : null
+  const labelTitle = hideChrome
+    ? null
+    : active
+      ? t[active].hoverTitle
+      : doorHovered
+        ? t.door.hoverTitle
+        : switchHovered
+          ? t.lights.hoverTitle
+          : hovered
+            ? t[hovered].hoverTitle
+            : null
   const pad = useNotePad()
 
   useEffect(() => {
@@ -51,15 +65,10 @@ export function Overlay() {
         </div>
       )}
 
-      {hoverCopy && 'hoverTitle' in hoverCopy && (
+      {labelTitle && (
         <div className="hover-card">
-          <strong>{hoverCopy.hoverTitle}</strong>
-          <p>{hoverCopy.hoverLine}</p>
+          <strong>{labelTitle}</strong>
         </div>
-      )}
-
-      {active && active !== 'monitors' && active !== 'notebook' && (
-        <InfoPanel id={active} locale={locale} onClose={() => setActive(null)} />
       )}
 
       {atNotebook && (
@@ -87,35 +96,5 @@ export function Overlay() {
         </div>
       )}
     </div>
-  )
-}
-
-function InfoPanel({
-  id,
-  locale,
-  onClose,
-}: {
-  id: HotspotId
-  locale: Locale
-  onClose: () => void
-}) {
-  const t = translations[locale]
-  const content = t[id]
-  const linkHref = 'linkHref' in content ? content.linkHref : null
-  const linkLabel = 'linkLabel' in content ? content.linkLabel : null
-
-  return (
-    <aside className="panel" role="dialog" aria-label={content.title}>
-      <button className="panel-close" type="button" onClick={onClose} aria-label={t.close}>
-        ×
-      </button>
-      <h2>{content.title}</h2>
-      <p>{content.body}</p>
-      {linkHref && linkLabel && (
-        <a className="panel-link" href={linkHref} target="_blank" rel="noreferrer">
-          {linkLabel}
-        </a>
-      )}
-    </aside>
   )
 }

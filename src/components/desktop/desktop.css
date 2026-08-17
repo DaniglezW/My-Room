@@ -179,6 +179,13 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   color: var(--win-muted);
   font-size: 13px;
+  overflow: hidden;
+}
+
+.win-search svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 
 .win-tray {

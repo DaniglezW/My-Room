@@ -14,6 +14,8 @@ export type RoomState = {
   setEntered: (entered: boolean) => void
   doorHovered: boolean
   setDoorHovered: (hovered: boolean) => void
+  switchHovered: boolean
+  setSwitchHovered: (hovered: boolean) => void
   /** Ceiling / ambient fill — off makes LEDs & lava pop. */
   mainLightsOn: boolean
   setMainLightsOn: (on: boolean) => void

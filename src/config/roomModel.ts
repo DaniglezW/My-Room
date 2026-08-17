@@ -2,7 +2,7 @@ import type { HotspotId } from '@/i18n/translations'
 import * as THREE from 'three'
 
 /** Drop your Blender export here: `public/models/room.glb` */
-export const ROOM_MODEL_URL = '/models/room.glb?v=48'
+export const ROOM_MODEL_URL = '/models/room.glb?v=52'
 
 /**
  * Name objects (or empty parents) in Blender exactly like this.
@@ -122,11 +122,26 @@ export const CAMERA_LIMITS = {
   azimutMin: 0.82,
   azimutMax: 1.24,
   radiusMin: 7.3,
-  radiusMax: 9.8,
+  /** Pull back far enough to read the room as an object in the void. */
+  radiusMax: 28,
+  /** Wider lens only when zoomed way out. */
+  zoomOutFov: 40,
 }
+
+const SHELF_BOARD_RE = /^Cube[._]?01[345]([._]|$)/i
 
 export function matchHotspotName(name: string): HotspotId | null {
   const normalized = name.trim()
+  if (
+    SHELF_BOARD_RE.test(normalized) ||
+    /^ShelfBook_/i.test(normalized) ||
+    normalized === 'Plant_Shelf' ||
+    normalized.startsWith('Plant_Shelf.') ||
+    normalized === 'Figurine_Eevee' ||
+    normalized.startsWith('Figurine_Eevee.')
+  ) {
+    return 'shelves'
+  }
   for (const [id, objectName] of Object.entries(HOTSPOT_OBJECT_NAMES) as [
     HotspotId,
     string,

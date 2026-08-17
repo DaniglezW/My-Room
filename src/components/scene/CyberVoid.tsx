@@ -9,6 +9,8 @@ const MAGENTA = new THREE.Color('#ff2bd6')
 const PURPLE = new THREE.Color('#a133ff')
 const ROOM_CENTER = new THREE.Vector2(-1.15, 0.15)
 
+function noRaycast() {}
+
 function SkyDome() {
   const material = useMemo(
     () =>
@@ -70,7 +72,7 @@ function SkyDome() {
   useLayoutEffect(() => () => material.dispose(), [material])
 
   return (
-    <mesh material={material} frustumCulled={false}>
+    <mesh material={material} frustumCulled={false} raycast={noRaycast}>
       <sphereGeometry args={[90, 48, 32]} />
     </mesh>
   )
@@ -105,7 +107,7 @@ function Stars() {
   useLayoutEffect(() => () => geom.dispose(), [geom])
 
   return (
-    <points geometry={geom} frustumCulled={false}>
+    <points geometry={geom} frustumCulled={false} raycast={noRaycast}>
       <pointsMaterial
         size={0.18}
         vertexColors
@@ -175,7 +177,7 @@ function GridFloor() {
   useLayoutEffect(() => () => material.dispose(), [material])
 
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.045, 0]} material={material}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.045, 0]} material={material} raycast={noRaycast}>
       <planeGeometry args={[50, 50, 1, 1]} />
     </mesh>
   )
@@ -271,7 +273,7 @@ function Motes() {
   useLayoutEffect(() => () => geom.dispose(), [geom])
 
   return (
-    <points geometry={geom} frustumCulled={false}>
+    <points geometry={geom} frustumCulled={false} raycast={noRaycast}>
       <pointsMaterial
         size={0.055}
         vertexColors
@@ -285,6 +287,185 @@ function Motes() {
   )
 }
 
+type Meteor = {
+  start: THREE.Vector3
+  dir: THREE.Vector3
+  color: THREE.Color
+  speed: number
+  length: number
+  width: number
+  duration: number
+  age: number
+  wait: number
+}
+
+const METEOR_COUNT = 2
+const METEOR_VERTS = 6
+const METEOR_COLORS = ['#e8f4ff', '#00f0ff', '#ff9ae8', '#c8b0ff', '#ffe7a8']
+const _radial = new THREE.Vector3()
+const _scratch = new THREE.Vector3()
+const _side = new THREE.Vector3()
+const _head = new THREE.Vector3()
+const _tail = new THREE.Vector3()
+const _wing = new THREE.Vector3()
+const _toCam = new THREE.Vector3()
+const _look = new THREE.Vector3()
+/** Two tris: sharp head (0-1-3) + tapering tail (1-2-3). */
+const KITE = [0, 1, 3, 1, 2, 3]
+const KITE_UV = [
+  [1, 0.5],
+  [0.84, 1],
+  [0, 0.5],
+  [0.84, 0],
+]
+
+function spawnMeteor(m: Meteor, wait = 6 + Math.random() * 10) {
+  const cam = CAMERA_HOME.position
+  const origin = CAMERA_HOME.target
+  _look.copy(origin).sub(cam).normalize()
+  const worldUp = Math.abs(_look.y) > 0.92 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)
+  _side.crossVectors(_look, worldUp).normalize()
+  _radial.crossVectors(_side, _look).normalize()
+
+  const fromLeft = Math.random() < 0.5
+  m.start.copy(origin)
+    .addScaledVector(_look, 6.5 + Math.random() * 5)
+    .addScaledVector(_side, (fromLeft ? -1 : 1) * (16 + Math.random() * 9))
+    .addScaledVector(_radial, 2.3 + Math.random() * 5.2)
+
+  m.dir.copy(_side).multiplyScalar(fromLeft ? 1 : -1)
+  m.dir.addScaledVector(_radial, THREE.MathUtils.randFloatSpread(0.32))
+  m.dir.normalize()
+
+  m.color.set(METEOR_COLORS[(Math.random() * METEOR_COLORS.length) | 0])
+  m.speed = 34 + Math.random() * 16
+  m.length = 7 + Math.random() * 5
+  m.width = 0.07 + Math.random() * 0.05
+  m.duration = 0.7 + Math.random() * 0.35
+  m.age = 0
+  m.wait = wait
+}
+
+function ShootingStars() {
+  const meteors = useMemo(() => {
+    const list: Meteor[] = []
+    for (let i = 0; i < METEOR_COUNT; i++) {
+      const m: Meteor = {
+        start: new THREE.Vector3(),
+        dir: new THREE.Vector3(),
+        color: new THREE.Color(),
+        speed: 0,
+        length: 0,
+        width: 0,
+        duration: 1,
+        age: 0,
+        wait: 0,
+      }
+      spawnMeteor(m, 1.2 + i * (9 + Math.random() * 5))
+      list.push(m)
+    }
+    return list
+  }, [])
+
+  const { geom, material, pos } = useMemo(() => {
+    const g = new THREE.BufferGeometry()
+    const posAttr = new THREE.BufferAttribute(new Float32Array(METEOR_COUNT * METEOR_VERTS * 3), 3)
+    const colorAttr = new THREE.BufferAttribute(new Float32Array(METEOR_COUNT * METEOR_VERTS * 3), 3)
+    posAttr.setUsage(THREE.DynamicDrawUsage)
+    colorAttr.setUsage(THREE.DynamicDrawUsage)
+    g.setAttribute('position', posAttr)
+    g.setAttribute('color', colorAttr)
+
+    const mat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      depthTest: true,
+      fog: false,
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    })
+
+    return { geom: g, material: mat, pos: posAttr }
+  }, [])
+
+  useFrame(({ camera }, delta) => {
+    const colorAttr = geom.getAttribute('color') as THREE.BufferAttribute
+    for (let i = 0; i < METEOR_COUNT; i++) {
+      const m = meteors[i]
+      const base = i * METEOR_VERTS
+      const hide = () => {
+        for (let v = 0; v < METEOR_VERTS; v++) {
+          pos.setXYZ(base + v, 0, -40, 0)
+          colorAttr.setXYZ(base + v, 0, 0, 0)
+        }
+      }
+
+      if (m.wait > 0) {
+        m.wait -= delta
+        hide()
+        continue
+      }
+
+      m.age += delta
+      const t = m.age / m.duration
+      if (t >= 1) {
+        spawnMeteor(m)
+        hide()
+        continue
+      }
+
+      const traveled = m.age * m.speed
+      _head.copy(m.start).addScaledVector(m.dir, traveled)
+      const tailLen = m.length * (0.4 + 0.6 * Math.min(t * 2.4, 1))
+      _tail.copy(_head).addScaledVector(m.dir, -tailLen)
+      const fadeIn = THREE.MathUtils.smoothstep(t, 0, 0.08)
+      const fadeOut = 1 - THREE.MathUtils.smoothstep(t, 0.68, 1)
+      const a = fadeIn * fadeOut
+      const halfW = m.width * 0.5
+
+      _toCam.copy(camera.position).sub(_head)
+      _side.crossVectors(m.dir, _toCam)
+      if (_side.lengthSq() < 1e-6) _side.set(0, 1, 0)
+      else _side.normalize()
+
+      _wing.copy(_head).addScaledVector(m.dir, -tailLen * 0.08)
+      const corners = [
+        [_head.x, _head.y, _head.z],
+        [_wing.x + _side.x * halfW, _wing.y + _side.y * halfW, _wing.z + _side.z * halfW],
+        [_tail.x, _tail.y, _tail.z],
+        [_wing.x - _side.x * halfW, _wing.y - _side.y * halfW, _wing.z - _side.z * halfW],
+      ]
+      for (let v = 0; v < METEOR_VERTS; v++) {
+        const c = corners[KITE[v]]
+        pos.setXYZ(base + v, c[0], c[1], c[2])
+        const along = KITE_UV[KITE[v]][0]
+        const glow = a * (0.12 + along * along * 1.7)
+        colorAttr.setXYZ(
+          base + v,
+          (m.color.r * (1 - along) + along) * glow,
+          (m.color.g * (1 - along) + along) * glow,
+          (m.color.b * (1 - along) + along) * glow,
+        )
+      }
+    }
+    pos.needsUpdate = true
+    colorAttr.needsUpdate = true
+    geom.computeBoundingSphere()
+  })
+
+  useLayoutEffect(
+    () => () => {
+      geom.dispose()
+      material.dispose()
+    },
+    [geom, material],
+  )
+
+  return <mesh geometry={geom} material={material} frustumCulled={false} renderOrder={-1} raycast={noRaycast} />
+}
+
 export function CyberVoid() {
   return (
     <group>
@@ -292,6 +473,7 @@ export function CyberVoid() {
       <fog attach="fog" args={[VOID, 42, 110]} />
       <SkyDome />
       <Stars />
+      <ShootingStars />
       <GridFloor />
       <Motes />
       <pointLight position={[8, 4, 6]} intensity={0.85} distance={18} color="#ff2bd6" />

@@ -1,13 +1,16 @@
 export const DESKTOP_PROFILE = {
-  name: 'Daniel Gonzalez',
+  name: 'Daniel González Lorenzo',
   handle: 'daniel',
   role: {
     en: 'Full-stack developer',
     es: 'Desarrollador full-stack',
   },
-  portfolio: 'https://daniel-gonzalez-lorenzo.vercel.app/en',
-  /** Used by Mail -> Send. Leave empty to let the visitor type a recipient. */
-  email: '',
+  portfolio: {
+    en: 'https://daniel-gonzalez-lorenzo.vercel.app/en',
+    es: 'https://daniel-gonzalez-lorenzo.vercel.app/es',
+  },
+  /** Used by Mail -> Send. Prefilled so visitors can write to Daniel. */
+  email: 'dani.flex.work@gmail.com',
 } as const
 
 export type DesktopAppId = 'cv' | 'mail' | 'terminal' | 'projects' | 'about' | 'bin'
